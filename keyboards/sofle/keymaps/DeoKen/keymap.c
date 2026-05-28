@@ -143,9 +143,9 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   //|------+-------+--------+--------+--------+------|                   |--------+-------+--------+--------+--------+---------|
   XXXXXXX,   XXXXXXX,XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,                    XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
   //|------+-------+--------+--------+--------+------|                   |--------+-------+--------+--------+--------+---------|
-  UG_TOGG, UG_HUEU,UG_SATU, UG_VALU, UG_SPDU, KC_NO,          			  XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
+  RM_TOGG, RM_HUEU,RM_SATU, RM_VALU, RM_SPDU, KC_NO,          			  XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
   //|------+-------+--------+--------+--------+------|  ===  |   |  ===  |--------+-------+--------+--------+--------+---------|
-  UG_NEXT, UG_HUED,UG_SATD, UG_VALD, UG_SPDD, XXXXXXX, XXXXXXX,    XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
+  RM_NEXT, RM_HUED,RM_SATD, RM_VALD, RM_SPDD, XXXXXXX, XXXXXXX,    XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
   //|------+-------+--------+--------+--------+------|  ===  |   |  ===  |--------+-------+--------+--------+--------+---------|
                    KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS,     _______, _______, _______, _______, _______
     //            \--------+--------+--------+---------+-------|   |--------+---------+--------+---------+-------/
@@ -153,70 +153,28 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 
 };
 
-#ifdef RGBLIGHT_ENABLE
+#ifdef RGB_MATRIX_ENABLE
+// Paint every underglow LED with a per-layer colour. The per-key (switch) LEDs
+// are left untouched so the active RGB Matrix effect (reactive-on-keypress by
+// default) keeps running on them. This callback runs after the effect renders
+// each frame, so the underglow colour always wins on those LEDs.
+bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
+    HSV hsv;
+    switch (get_highest_layer(layer_state)) {
+        case _LOWER:  hsv = (HSV){HSV_RED};    break;
+        case _RAISE:  hsv = (HSV){HSV_BLUE};   break;
+        case _ADJUST: hsv = (HSV){HSV_PURPLE}; break;
+        default:      hsv = (HSV){HSV_WHITE};  break;
+    }
+    hsv.v = rgb_matrix_get_val(); // track the user's brightness (RM_VALU/RM_VALD)
+    RGB rgb = hsv_to_rgb(hsv);
 
-char layer_state_str[70];
-// Now define the array of layers. Later layers take precedence
-
-// QWERTY,
-//Light on inner column and underglow
-const rgblight_segment_t PROGMEM layer_qwerty_lights[] = RGBLIGHT_LAYER_SEGMENTS(
-	{3,1,HSV_WHITE},
-	{38,1,HSV_WHITE}
-
-);
-
-// lower_layer,
-// Light on outer column and underglow
-const rgblight_segment_t PROGMEM lower_layer[] = RGBLIGHT_LAYER_SEGMENTS(
-	{3,1,HSV_RED},
-	{38,1,HSV_RED}
-
-);
-// raise_layer,
-// Light on inner column and underglow
-const rgblight_segment_t PROGMEM raise_layer[] = RGBLIGHT_LAYER_SEGMENTS(
-	{3,1,HSV_BLUE},
-	{38,1,HSV_BLUE}
-
-);
-// adjust_layer,
-// Light on inner column and underglow
-const rgblight_segment_t PROGMEM adjust_layer[] = RGBLIGHT_LAYER_SEGMENTS(
-   {3,1,HSV_PURPLE},
-   {38,1,HSV_PURPLE}
-);
-
-
-const rgblight_segment_t* const PROGMEM my_rgb_layers[] = RGBLIGHT_LAYERS_LIST(
-	layer_qwerty_lights,
-    lower_layer,
-	raise_layer,
-	adjust_layer
-	
-    // layer_qwerty_lights,
-	// layer_num_lights,// overrides layer 1
-	// layer_symbol_lights,
-    // layer_command_lights,
-	// layer_numpad_lights,
-	// layer_switcher_lights,  // Overrides other layers
-	// layer_colemakdh_lights
-);
-
-layer_state_t layer_state_set_user(layer_state_t state) {
-	rgblight_set_layer_state(0, layer_state_cmp(state, _QWERTY));
-	rgblight_set_layer_state(1, layer_state_cmp(state, _LOWER));
-	rgblight_set_layer_state(2, layer_state_cmp(state, _RAISE));
-	rgblight_set_layer_state(3, layer_state_cmp(state, _ADJUST));
-    return state;
-}
-void keyboard_post_init_user(void) {
-	rgblight_sethsv_noeeprom(HSV_WHITE);
-    // Enable the LED layers
-    rgblight_layers = my_rgb_layers;
-
-	// rgblight_mode(10);// haven't found a way to set this in a more useful way
-
+    for (uint8_t i = led_min; i < led_max; i++) {
+        if (g_led_config.flags[i] & LED_FLAG_UNDERGLOW) {
+            rgb_matrix_set_color(i, rgb.r, rgb.g, rgb.b);
+        }
+    }
+    return false;
 }
 #endif
 
